@@ -1,59 +1,15 @@
-name: Verifikasi Laravel Pertemuan 13
+name: Verifikasi macOS Intel dan pengambilan bukti Pertemuan 13
 
 on:
   push:
     branches: [verifikasi-pertemuan-13]
 
 permissions:
+  actions: read
   contents: read
 
-defaults:
-  run:
-    shell: bash
-
 jobs:
-  bukti-ubuntu:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
-        with:
-          php-version: '8.4'
-          extensions: ctype, curl, dom, fileinfo, mbstring, openssl, pdo, session, tokenizer, xml, zip
-          tools: composer:2.11.3
-          coverage: none
-      - name: Siapkan Chrome dan terminal grafis untuk dokumentasi
-        run: |
-          sudo apt-get -qq update
-          sudo apt-get install -y -qq xvfb xterm xdotool imagemagick tree fonts-dejavu-core
-          python3 -m venv "$RUNNER_TEMP/pbkk13-venv"
-          "$RUNNER_TEMP/pbkk13-venv/bin/pip" install -q playwright==1.57.0
-          google-chrome --version
-      - name: Jalankan Laravel, uji semua halaman dan simpan screenshot
-        working-directory: 'Tugas/Tugas Pertemuan 13/laravel-hello-world'
-        run: |
-          xvfb-run -a -s '-screen 0 1440x1050x24' \
-            "$RUNNER_TEMP/pbkk13-venv/bin/python" "$GITHUB_WORKSPACE/.github/pbkk13/verify.py"
-      - name: Simpan composer.lock
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: pbkk13-lock
-          path: 'Tugas/Tugas Pertemuan 13/laravel-hello-world/composer.lock'
-          if-no-files-found: error
-      - name: Simpan bukti browser dan terminal
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: pbkk13-bukti
-          path: pbkk13-evidence
-          if-no-files-found: error
-
   mac-intel:
-    needs: bukti-ubuntu
     runs-on: macos-15-intel
     timeout-minutes: 10
     steps:
@@ -70,10 +26,14 @@ jobs:
         with:
           name: pbkk13-lock
           path: 'Tugas/Tugas Pertemuan 13/laravel-hello-world'
-      - name: Instal dependensi terkunci dan uji Laravel di macOS Intel
+          run-id: '46150720618'
+          github-token: ${{ github.token }}
+      - name: Jalankan tes dan kelima URL di macOS Intel
+        shell: bash
         working-directory: 'Tugas/Tugas Pertemuan 13/laravel-hello-world'
         run: |
           set -euo pipefail
+          test "$(uname -m)" = x86_64
           uname -m
           sw_vers
           php -v
@@ -89,9 +49,43 @@ jobs:
           php artisan serve --host=127.0.0.1 --port=8000 > "$RUNNER_TEMP/pbkk13-mac.log" 2>&1 &
           runner_server=$!
           trap 'kill "$runner_server" 2>/dev/null || true' EXIT
-          curl --retry 12 --retry-connrefused --retry-delay 1 -fsS 'http://127.0.0.1:8000/' | rg -q 'Faizal Aldy'
-          test "$(curl -fsS 'http://127.0.0.1:8000/helo')" = 'Hello World'
-          test "$(curl -fsS 'http://127.0.0.1:8000/hello')" = 'Hello World'
-          test "$(curl -fsS 'http://127.0.0.1:8000/halo')" = 'Halo, bro'
-          curl -fsS 'http://127.0.0.1:8000/halo-juga' | rg -q 'halo juga, bro'
-          printf 'Semua lima URL merespons di macOS Intel.\n'
+          result_file="$RUNNER_TEMP/pbkk13-response"
+          check_http() {
+            local route="$1" greeting="$2" mode="$3"
+            local status
+            status="$(curl --retry 12 --retry-connrefused --retry-delay 1 -fsS \
+              -w '%{http_code}' -o "$result_file" "http://127.0.0.1:8000$route")"
+            test "$status" = '200'
+            if [ "$mode" = 'exact' ]; then
+              test "$(cat "$result_file")" = "$greeting"
+            else
+              grep -Fq "$greeting" "$result_file"
+            fi
+            printf 'MAC_HTTP %s %s %s\n' "$status" "$route" "$greeting"
+          }
+          check_http '/' 'Faizal Aldy Armiriawan' 'contains'
+          check_http '/helo' 'Hello World' 'exact'
+          check_http '/hello' 'Hello World' 'exact'
+          check_http '/halo' 'Halo, bro' 'exact'
+          check_http '/halo-juga' 'halo juga, bro' 'contains'
+
+  ambil-bukti:
+    name: Ambil bukti (${{ matrix.group }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [lock, terminal-1, terminal-2, browser-1, browser-2, mobile]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: pbkk13-${{ matrix.group == 'lock' && 'lock' || 'bukti' }}
+          path: pbkk13-transfer
+          run-id: '46150720618'
+          github-token: ${{ github.token }}
+      - name: Baca bytes dan checksum bukti asli
+        run: python3 .github/pbkk13/read-evidence.py '${{ matrix.group }}'
