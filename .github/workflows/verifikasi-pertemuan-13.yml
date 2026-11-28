@@ -1,0 +1,97 @@
+name: Verifikasi Laravel Pertemuan 13
+
+on:
+  push:
+    branches: [verifikasi-pertemuan-13]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  bukti-ubuntu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.4'
+          extensions: ctype, curl, dom, fileinfo, mbstring, openssl, pdo, session, tokenizer, xml, zip
+          tools: composer:2.11.3
+          coverage: none
+      - name: Siapkan Chrome dan terminal grafis untuk dokumentasi
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get install -y -qq xvfb xterm xdotool imagemagick tree fonts-dejavu-core
+          python3 -m venv "$RUNNER_TEMP/pbkk13-venv"
+          "$RUNNER_TEMP/pbkk13-venv/bin/pip" install -q playwright==1.57.0
+          google-chrome --version
+      - name: Jalankan Laravel, uji semua halaman dan simpan screenshot
+        working-directory: 'Tugas/Tugas Pertemuan 13/laravel-hello-world'
+        run: |
+          xvfb-run -a -s '-screen 0 1440x1050x24' \
+            "$RUNNER_TEMP/pbkk13-venv/bin/python" "$GITHUB_WORKSPACE/.github/pbkk13/verify.py"
+      - name: Simpan composer.lock
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pbkk13-lock
+          path: 'Tugas/Tugas Pertemuan 13/laravel-hello-world/composer.lock'
+          if-no-files-found: error
+      - name: Simpan bukti browser dan terminal
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pbkk13-bukti
+          path: pbkk13-evidence
+          if-no-files-found: error
+
+  mac-intel:
+    needs: bukti-ubuntu
+    runs-on: macos-15-intel
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.4'
+          extensions: ctype, curl, dom, fileinfo, mbstring, openssl, pdo, session, tokenizer, xml, zip
+          tools: composer:2.11.3
+          coverage: none
+      - uses: actions/download-artifact@v4
+        with:
+          name: pbkk13-lock
+          path: 'Tugas/Tugas Pertemuan 13/laravel-hello-world'
+      - name: Instal dependensi terkunci dan uji Laravel di macOS Intel
+        working-directory: 'Tugas/Tugas Pertemuan 13/laravel-hello-world'
+        run: |
+          set -euo pipefail
+          uname -m
+          sw_vers
+          php -v
+          composer --version
+          composer validate --strict
+          composer install --no-interaction --prefer-dist --no-progress
+          composer check-platform-reqs
+          cp .env.example .env
+          php artisan key:generate
+          php artisan --version
+          php artisan route:list
+          php artisan test
+          php artisan serve --host=127.0.0.1 --port=8000 > "$RUNNER_TEMP/pbkk13-mac.log" 2>&1 &
+          runner_server=$!
+          trap 'kill "$runner_server" 2>/dev/null || true' EXIT
+          curl --retry 12 --retry-connrefused --retry-delay 1 -fsS 'http://127.0.0.1:8000/' | rg -q 'Faizal Aldy'
+          test "$(curl -fsS 'http://127.0.0.1:8000/helo')" = 'Hello World'
+          test "$(curl -fsS 'http://127.0.0.1:8000/hello')" = 'Hello World'
+          test "$(curl -fsS 'http://127.0.0.1:8000/halo')" = 'Halo, bro'
+          curl -fsS 'http://127.0.0.1:8000/halo-juga' | rg -q 'halo juga, bro'
+          printf 'Semua lima URL merespons di macOS Intel.\n'
