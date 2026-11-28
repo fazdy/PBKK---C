@@ -1,21 +1,27 @@
-name: Verifikasi macOS Intel dan pengambilan bukti Pertemuan 13
+name: Screenshot Laravel dan folder GitHub Pertemuan 13
 
 on:
   push:
     branches: [verifikasi-pertemuan-13]
 
 permissions:
-  actions: read
   contents: read
+  actions: read
 
 jobs:
-  mac-intel:
-    runs-on: macos-15-intel
-    timeout-minutes: 10
+  screenshot-aplikasi:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Siapkan Chrome untuk screenshot
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get install -y -qq xvfb xterm xdotool imagemagick fonts-dejavu-core
+          python3 -m venv "$RUNNER_TEMP/pbkk13-venv"
+          "$RUNNER_TEMP/pbkk13-venv/bin/pip" install -q playwright==1.57.0
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
         with:
           php-version: '8.4'
@@ -28,64 +34,45 @@ jobs:
           path: 'Tugas/Tugas Pertemuan 13/laravel-hello-world'
           run-id: '46150720618'
           github-token: ${{ github.token }}
-      - name: Jalankan tes dan kelima URL di macOS Intel
-        shell: bash
+      - name: Ambil screenshot dengan bilah alamat Chrome
         working-directory: 'Tugas/Tugas Pertemuan 13/laravel-hello-world'
         run: |
-          set -euo pipefail
-          test "$(uname -m)" = x86_64
-          uname -m
-          sw_vers
-          php -v
-          composer --version
-          composer validate --strict
           composer install --no-interaction --prefer-dist --no-progress
-          composer check-platform-reqs
           cp .env.example .env
           php artisan key:generate
-          php artisan --version
-          php artisan route:list
-          php artisan test
-          php artisan serve --host=127.0.0.1 --port=8000 > "$RUNNER_TEMP/pbkk13-mac.log" 2>&1 &
-          runner_server=$!
-          trap 'kill "$runner_server" 2>/dev/null || true' EXIT
-          result_file="$RUNNER_TEMP/pbkk13-response"
-          check_http() {
-            local route="$1" greeting="$2" mode="$3"
-            local status
-            status="$(curl --retry 12 --retry-connrefused --retry-delay 1 -fsS \
-              -w '%{http_code}' -o "$result_file" "http://127.0.0.1:8000$route")"
-            test "$status" = '200'
-            if [ "$mode" = 'exact' ]; then
-              test "$(cat "$result_file")" = "$greeting"
-            else
-              grep -Fq "$greeting" "$result_file"
-            fi
-            printf 'MAC_HTTP %s %s %s\n' "$status" "$route" "$greeting"
-          }
-          check_http '/' 'Faizal Aldy Armiriawan' 'contains'
-          check_http '/helo' 'Hello World' 'exact'
-          check_http '/hello' 'Hello World' 'exact'
-          check_http '/halo' 'Halo, bro' 'exact'
-          check_http '/halo-juga' 'halo juga, bro' 'contains'
+          xvfb-run -a -s '-screen 0 1440x1120x24' \
+            "$RUNNER_TEMP/pbkk13-venv/bin/python" "$GITHUB_WORKSPACE/.github/pbkk13/capture.py" app
+      - run: python3 .github/pbkk13/export-screenshots.py app
 
-  ambil-bukti:
-    name: Ambil bukti (${{ matrix.group }})
+  screenshot-github:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    strategy:
-      fail-fast: false
-      matrix:
-        group: [lock, terminal-1, terminal-2, browser-1, browser-2, mobile]
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: pbkk13-${{ matrix.group == 'lock' && 'lock' || 'bukti' }}
-          path: pbkk13-transfer
-          run-id: '46150720618'
-          github-token: ${{ github.token }}
-      - name: Baca bytes dan checksum bukti asli
-        run: python3 .github/pbkk13/read-evidence.py '${{ matrix.group }}'
+      - name: Siapkan Chrome untuk screenshot
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get install -y -qq xvfb xterm xdotool imagemagick fonts-dejavu-core
+          python3 -m venv "$RUNNER_TEMP/pbkk13-venv"
+          "$RUNNER_TEMP/pbkk13-venv/bin/pip" install -q playwright==1.57.0
+      - name: Tunggu folder Pertemuan 13 tersedia di main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          target='https://api.github.com/repos/fazdy/PBKK---C/contents/Tugas/Tugas%20Pertemuan%2013/Laporan_Tugas_Pertemuan_13_PBKK.html?ref=main'
+          for attempt in $(seq 1 70); do
+            status="$(curl -sS -o /dev/null -w '%{http_code}' \
+              -H 'Cache-Control: no-cache' -H "Authorization: Bearer $GH_TOKEN" "$target")"
+            if [ "$status" = "200" ]; then
+              exit 0
+            fi
+            sleep 7
+          done
+          exit 1
+      - name: Ambil screenshot folder Pertemuan 13 di GitHub
+        run: |
+          xvfb-run -a -s '-screen 0 1440x1120x24' \
+            "$RUNNER_TEMP/pbkk13-venv/bin/python" ".github/pbkk13/capture.py" github
+      - run: python3 .github/pbkk13/export-screenshots.py github
