@@ -154,9 +154,9 @@ class SiteController extends Controller
         response = page.goto(target, wait_until="domcontentloaded", timeout=35000)
         assert response is not None and response.status == 200 and page.url == target
         try:
-            expect(page.locator('a[href$="/laravel-hello-world"]').first).to_be_visible(timeout=18000)
-            expect(page.locator('a[href$="/Laporan_Tugas_Pertemuan_13_PBKK.html"]').first).to_be_visible(timeout=8000)
-            expect(page.locator('a[href$="/screenshots"]').first).to_be_visible(timeout=8000)
+            expect(page.locator('a[href$="/laravel-hello-world"]:visible').first).to_be_visible(timeout=18000)
+            expect(page.locator('a[href$="/Laporan_Tugas_Pertemuan_13_PBKK.html"]:visible').first).to_be_visible(timeout=8000)
+            expect(page.locator('a[href$="/screenshots"]:visible').first).to_be_visible(timeout=8000)
         except AssertionError:
             print("GitHub title:", page.title(), flush=True)
             print(page.locator("body").inner_text()[:1800], flush=True)

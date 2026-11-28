@@ -1,4 +1,4 @@
-name: Screenshot Laravel dan folder GitHub Pertemuan 13
+name: Bukti publikasi Pertemuan 13 di GitHub
 
 on:
   push:
@@ -9,41 +9,6 @@ permissions:
   actions: read
 
 jobs:
-  screenshot-aplikasi:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 9
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Siapkan Chrome untuk screenshot
-        run: |
-          sudo apt-get -qq update
-          sudo apt-get install -y -qq xvfb xterm xdotool imagemagick fonts-dejavu-core
-          python3 -m venv "$RUNNER_TEMP/pbkk13-venv"
-          "$RUNNER_TEMP/pbkk13-venv/bin/pip" install -q playwright==1.57.0
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
-        with:
-          php-version: '8.4'
-          extensions: ctype, curl, dom, fileinfo, mbstring, openssl, pdo, session, tokenizer, xml, zip
-          tools: composer:2.11.3
-          coverage: none
-      - uses: actions/download-artifact@v4
-        with:
-          name: pbkk13-lock
-          path: 'Tugas/Tugas Pertemuan 13/laravel-hello-world'
-          run-id: '46150720618'
-          github-token: ${{ github.token }}
-      - name: Ambil screenshot dengan bilah alamat Chrome
-        working-directory: 'Tugas/Tugas Pertemuan 13/laravel-hello-world'
-        run: |
-          composer install --no-interaction --prefer-dist --no-progress
-          cp .env.example .env
-          php artisan key:generate
-          xvfb-run -a -s '-screen 0 1440x1120x24' \
-            "$RUNNER_TEMP/pbkk13-venv/bin/python" "$GITHUB_WORKSPACE/.github/pbkk13/capture.py" app
-      - run: python3 .github/pbkk13/export-screenshots.py app
-
   screenshot-github:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
@@ -57,20 +22,6 @@ jobs:
           sudo apt-get install -y -qq xvfb xterm xdotool imagemagick fonts-dejavu-core
           python3 -m venv "$RUNNER_TEMP/pbkk13-venv"
           "$RUNNER_TEMP/pbkk13-venv/bin/pip" install -q playwright==1.57.0
-      - name: Tunggu folder Pertemuan 13 tersedia di main
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          target='https://api.github.com/repos/fazdy/PBKK---C/contents/Tugas/Tugas%20Pertemuan%2013/Laporan_Tugas_Pertemuan_13_PBKK.html?ref=main'
-          for attempt in $(seq 1 70); do
-            status="$(curl -sS -o /dev/null -w '%{http_code}' \
-              -H 'Cache-Control: no-cache' -H "Authorization: Bearer $GH_TOKEN" "$target")"
-            if [ "$status" = "200" ]; then
-              exit 0
-            fi
-            sleep 7
-          done
-          exit 1
       - name: Ambil screenshot folder Pertemuan 13 di GitHub
         run: |
           xvfb-run -a -s '-screen 0 1440x1120x24' \
