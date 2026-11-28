@@ -119,8 +119,8 @@ berikutnya, cukup masuk ke proyek dan jalankan
 ## Dokumentasi dan verifikasi
 
 Kelima halaman mengembalikan HTTP 200. Feature Test lulus dengan 23
-assertion pada [Ubuntu dan Chrome](https://github.com/fazdy/PBKK---C/actions/runs/46150720618)
-serta [macOS Intel](https://github.com/fazdy/PBKK---C/actions/runs/46151366783).
+assertion pada [Ubuntu dan Chrome](https://github.com/fazdy/PBKK---C/actions/runs/46150720618/job/140996566874)
+serta [macOS Intel](https://github.com/fazdy/PBKK---C/actions/runs/46151366783/job/140998519214).
 Pengujian Chrome mencakup navigasi, tampilan pada lebar 390 piksel, dan
 akses ulang setelah server dimulai kembali. Pada MacBook, PHP 8.4.12
 dan ekstensi diperiksa terhadap dependensi di `composer.lock`.
